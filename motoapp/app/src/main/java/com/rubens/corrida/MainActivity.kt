@@ -454,6 +454,9 @@ fun SettingsScreen(bump: () -> Unit) {
         if (msg.isNotEmpty()) Text(msg)
 
         HorizontalDivider()
+        OfferReaderSettings()
+
+        HorizontalDivider()
         Text("Exportar", style = MaterialTheme.typography.titleMedium)
         OutlinedButton(onClick = { shareCsv(ctx, db) }, modifier = Modifier.fillMaxWidth()) { Text("Compartilhar tudo em CSV (planilha)") }
         Text("Seus dados ficam só neste celular. Exporte de vez em quando como backup.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
@@ -476,4 +479,96 @@ fun shareCsv(ctx: android.content.Context, db: Db) {
         putExtra(Intent.EXTRA_TEXT, sb.toString())
     }
     ctx.startActivity(Intent.createChooser(send, "Exportar dados"))
+}
+
+// ------------------------------------------------------------------ Leitor de ofertas
+
+fun isAccessibilityOn(ctx: android.content.Context): Boolean {
+    val enabled = android.provider.Settings.Secure.getString(
+        ctx.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+    ) ?: return false
+    return enabled.contains(ctx.packageName + "/", ignoreCase = true) && enabled.contains("OfferReaderService")
+}
+
+fun isNotifAccessOn(ctx: android.content.Context): Boolean =
+    androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
+
+@Composable
+fun OfferReaderSettings() {
+    val ctx = LocalContext.current
+    val s = remember { Settings(ctx) }
+    val db = remember { Db.get(ctx) }
+    var refresh by remember { mutableIntStateOf(0) }
+    // reavalia o status ao voltar das telas de configuração do Android
+    LaunchedEffect(Unit) { while (true) { delay(2000); refresh++ } }
+    val acc = remember(refresh) { isAccessibilityOn(ctx) }
+    val notif = remember(refresh) { isNotifAccessOn(ctx) }
+    var voice by remember { mutableStateOf(s.voiceOn) }
+    var banner by remember { mutableStateOf(s.bannerOn) }
+    var front by remember { mutableStateOf(s.bringToFront) }
+    var showLog by remember { mutableStateOf(false) }
+
+    Text("Leitor de ofertas (beta)", style = MaterialTheme.typography.titleMedium)
+    Text(
+        "Lê as ofertas do iFood, Keeta, Uber e 99, calcula o R$/km líquido e fala no fone. Nunca aceita nada sozinho.",
+        style = MaterialTheme.typography.bodySmall, color = Color.Gray
+    )
+    PermRow("Leitura de tela (acessibilidade)", acc) {
+        ctx.startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    }
+    PermRow("Leitura de notificações", notif) {
+        ctx.startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+    }
+    if (!acc) Text(
+        "Em Acessibilidade, procure \"Corrida Certa - leitor de ofertas\" (às vezes fica em \"Apps instalados\"). " +
+            "Se aparecer \"configuração restrita\", vá em Apps → Corrida Certa → ⋮ → Permitir configurações restritas.",
+        style = MaterialTheme.typography.bodySmall, color = Amber
+    )
+    SwitchRow("Falar a oferta no fone", voice) { voice = it; s.voiceOn = it }
+    SwitchRow("Balão colorido por cima da tela", banner) { banner = it; s.bannerOn = it }
+    SwitchRow("Abrir o app quando a oferta for boa (sem aceitar)", front) { front = it; s.bringToFront = it }
+
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = {
+            Voice.init(ctx)
+            val r = handleOfferText(ctx, "Uber", "teste", "Teste | R$ 14,50 | 1,2 km até a coleta | Viagem 6,3 km | 18 min | Aceitar")
+            if (r == null) Voice.speak("Teste repetido, espere alguns segundos.")
+            refresh++
+        }) { Text("Testar voz") }
+        OutlinedButton(onClick = { showLog = !showLog }) { Text(if (showLog) "Esconder capturas" else "Ver capturas") }
+    }
+    if (showLog) {
+        val caps = remember(refresh) { db.recentCaptures(20) }
+        val fmt = remember { SimpleDateFormat("dd/MM HH:mm:ss", Locale("pt", "BR")) }
+        if (caps.isEmpty()) Text("Nenhuma oferta capturada ainda.", color = Color.Gray)
+        caps.forEach { c ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(10.dp)) {
+                    Text(c.summary, fontWeight = FontWeight.SemiBold)
+                    Text("${fmt.format(Date(c.ts))} · ${c.source}", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                    Text(c.raw.take(300), style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                }
+            }
+        }
+        Text(
+            "Se alguma oferta for lida errado, exporte e me mande essas capturas pra eu ajustar a leitura de cada app.",
+            style = MaterialTheme.typography.bodySmall, color = Color.Gray
+        )
+    }
+}
+
+@Composable
+fun PermRow(label: String, on: Boolean, open: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text((if (on) "✅ " else "⚠️ ") + label, Modifier.weight(1f))
+        if (!on) TextButton(onClick = open) { Text("Ativar") }
+    }
+}
+
+@Composable
+fun SwitchRow(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f))
+        Switch(checked = value, onCheckedChange = onChange)
+    }
 }

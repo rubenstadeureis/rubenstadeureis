@@ -30,6 +30,16 @@ Objetivo: saber **quanto sobra de verdade** (R$/km e R$/hora líquidos), não s�
 - OCR de print da tela de ganhos (v1.1)
 - iPhone (o iOS não permite ler outros apps)
 
+## v2 beta (já incluída): leitor de ofertas
+- Ative em **Ajustes → Leitor de ofertas**: "Leitura de tela" (acessibilidade) e "Leitura de notificações".
+- Quando aparece uma oferta (na tela ou por notificação), o app pega o maior valor em R$ e soma as distâncias (coleta + viagem). Depois calcula o **R$/km líquido** (já descontando gasolina e desgaste) e:
+  - fala no fone: "Uber. 14 e 50. 7,5 quilômetros. Líquido 1 e 62 por quilômetro. Compensa.";
+  - mostra um balão verde/amarelo/vermelho no topo da tela por 9 s (toque pra fechar);
+  - opcionalmente abre o app da oferta quando ela é boa. **Nunca aceita.**
+- Na leitura de tela, só considera oferta se houver "aceitar/recusar" no card, pra não falar sempre que você abre a tela de ganhos.
+- **Capturas:** cada oferta lida fica salva (texto bruto + resumo) em "Ver capturas", pra calibrar a leitura de cada app. A heurística é genérica até a gente ver as telas reais.
+- Android 13+: se a acessibilidade aparecer como "configuração restrita", vá em Apps → Corrida Certa → ⋮ → *Permitir configurações restritas*.
+
 ## Roadmap
 - **v1.1:** OCR de print de ganhos; gráfico por dia/hora; backup automático.
 - **v2:** leitura automática das notificações (*NotificationListener*) e das telas de oferta e resumo (*serviço de acessibilidade*) de cada app, com ganho lançado sozinho.

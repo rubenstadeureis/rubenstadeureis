@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_desc">Lê as ofertas de corrida do iFood, Keeta, Uber e 99 que aparecem na tela, calcula o R$/km e avisa por voz. Não clica em nada e não aceita corridas. Os dados ficam só no celular.</string>
+</resources>

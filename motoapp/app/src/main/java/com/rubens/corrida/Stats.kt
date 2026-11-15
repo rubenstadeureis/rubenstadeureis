@@ -25,6 +25,18 @@ class Settings(ctx: Context) {
         get() = p.getFloat("minPerKm", 1.5f).toDouble()
         set(v) = p.edit().putFloat("minPerKm", v.toFloat()).apply()
 
+    /** leitor de ofertas */
+    var voiceOn: Boolean
+        get() = p.getBoolean("voiceOn", true)
+        set(v) = p.edit().putBoolean("voiceOn", v).apply()
+    var bannerOn: Boolean
+        get() = p.getBoolean("bannerOn", true)
+        set(v) = p.edit().putBoolean("bannerOn", v).apply()
+    /** abre o app da oferta (sem aceitar) quando a oferta boa chega por notificação */
+    var bringToFront: Boolean
+        get() = p.getBoolean("bringToFront", false)
+        set(v) = p.edit().putBoolean("bringToFront", v).apply()
+
     var activeShiftId: Long
         get() = p.getLong("activeShift", -1L)
         set(v) = p.edit().putLong("activeShift", v).apply()

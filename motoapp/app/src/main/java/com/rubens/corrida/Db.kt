@@ -13,7 +13,7 @@ data class Earning(val id: Long, val ts: Long, val app: String, val amount: Doub
 data class Fuel(val id: Long, val ts: Long, val liters: Double, val amount: Double)
 data class Expense(val id: Long, val ts: Long, val category: String, val amount: Double, val note: String)
 
-class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "corrida.db", null, 1) {
+class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "corrida.db", null, 2) {
 
     companion object {
         @Volatile private var inst: Db? = null
@@ -27,9 +27,34 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "corrida.db",
         db.execSQL("CREATE TABLE earnings(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, app TEXT NOT NULL, amount REAL NOT NULL, trips INTEGER NOT NULL DEFAULT 1, note TEXT NOT NULL DEFAULT '')")
         db.execSQL("CREATE TABLE fuel(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, liters REAL NOT NULL, amount REAL NOT NULL)")
         db.execSQL("CREATE TABLE expenses(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, category TEXT NOT NULL, amount REAL NOT NULL, note TEXT NOT NULL DEFAULT '')")
+        createCaptures(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) createCaptures(db)
+    }
+
+    private fun createCaptures(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS captures(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, app TEXT NOT NULL, source TEXT NOT NULL, raw TEXT NOT NULL, summary TEXT NOT NULL)")
+    }
+
+    // ---------- capturas do leitor de ofertas (diagnóstico) ----------
+    fun addCapture(ts: Long, app: String, source: String, raw: String, summary: String) {
+        writableDatabase.insert("captures", null, ContentValues().apply {
+            put("ts", ts); put("app", app); put("source", source); put("raw", raw.take(2000)); put("summary", summary)
+        })
+        writableDatabase.execSQL("DELETE FROM captures WHERE id NOT IN (SELECT id FROM captures ORDER BY id DESC LIMIT 300)")
+    }
+
+    data class Capture(val ts: Long, val app: String, val source: String, val raw: String, val summary: String)
+
+    fun recentCaptures(limit: Int = 30): List<Capture> {
+        val out = mutableListOf<Capture>()
+        readableDatabase.rawQuery("SELECT ts, app, source, raw, summary FROM captures ORDER BY id DESC LIMIT $limit", null).use { c ->
+            while (c.moveToNext()) out += Capture(c.getLong(0), c.getString(1), c.getString(2), c.getString(3), c.getString(4))
+        }
+        return out
+    }
 
     // ---------- turnos ----------
     fun startShift(now: Long): Long =
