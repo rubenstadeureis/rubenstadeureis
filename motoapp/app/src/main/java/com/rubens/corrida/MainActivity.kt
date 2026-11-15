@@ -54,7 +54,7 @@ fun App() {
     var tab by remember { mutableIntStateOf(0) }
     // força recomposição das telas quando algo é lançado
     var version by remember { mutableIntStateOf(0) }
-    val bump = { version++ }
+    val bump: () -> Unit = { version++ }
     Scaffold(
         bottomBar = {
             NavigationBar {
